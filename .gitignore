@@ -1,21 +1,6 @@
-# Uploaded product images - don't commit user uploads
-uploads/product_*/
-
-# Keep the uploads folder itself
-!uploads/.gitkeep
-
-# OS files
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# IDE
-.vscode/
-.idea/
-
-# PHP logs
-*.log
-php_errors.log
-
-# Node modules (if any build tools used)
-node_modules/
+﻿plugins/
+libs/
+build/
+book_shop/
+dist/
+.git/
