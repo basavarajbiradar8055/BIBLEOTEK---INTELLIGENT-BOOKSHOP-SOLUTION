@@ -1,10 +1,12 @@
-# BIBLEOTEK - Intelligent Bookshop Solution
+# Bibliotek – Intelligent Bookshop Solution
 
 ## Overview
-Bibleotek is a web-based Intelligent Bookshop Solution developed as part of an internship at **Dotch Endeavours Pvt. Ltd**, Mysore. The project provides a complete online bookshop platform with both a customer-facing website and an admin management panel.
+Bibliotek is a web-based Intelligent Bookshop Solution developed as part of an internship at **Dotch Endeavours Pvt. Ltd**, Mysore. The project provides a complete online bookshop platform with both a customer-facing website and an admin management panel.
 
 ## My Contribution
 During my internship, I worked as a **Frontend Developer** — designing and building the user interface for both the customer website and the admin panel using HTML, CSS, Bootstrap, and JavaScript.
+
+The project is built on a free open-source PHP "Online Book Shop System" template, which I customised during the internship.
 
 ## Features
 - Customer registration and login
