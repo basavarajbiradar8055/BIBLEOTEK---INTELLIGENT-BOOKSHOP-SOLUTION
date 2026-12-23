@@ -32,17 +32,20 @@ The project is built on a free open-source PHP "Online Book Shop System" templat
 - `admin/` – Admin panel pages
 - `classes/` – PHP backend classes (login, orders, cart, settings)
 - `inc/` – Header, footer, navigation includes
-- `database/` – SQL database file
+- `database/` – SQL database file (`bibliotek_db.sql`)
+- `setup.php` – One-time database setup
 - `assets/` – Website CSS and JavaScript
 - `dist/` and `plugins/` – AdminLTE theme and the libraries the pages load (jQuery, Bootstrap, DataTables, etc.)
 - `uploads/` – Logo, cover and product images
 
 ## Getting Started
-1. Install XAMPP and start Apache and MySQL
-2. Copy the project to `C:\xampp\htdocs\book_shop` (the folder must be named `book_shop`, or change `base_url` in `initialize.php`)
-3. Open phpMyAdmin and create a database named `book_shop_db`
-4. Import `database/book_shop_db.sql`
-5. Open `http://localhost/book_shop` in the browser (admin panel: `http://localhost/book_shop/admin`)
+1. Install XAMPP, open the **XAMPP Control Panel** and click **Start** for **Apache** and **MySQL**
+2. Copy this project to `C:\xampp\htdocs\bibliotek`
+3. Open `http://localhost/bibliotek/setup.php` once — it creates the `bibliotek_db` database and loads the sample data
+4. Open `http://localhost/bibliotek` (admin panel: `http://localhost/bibliotek/admin`)
+
+To work on the code, open the `C:\xampp\htdocs\bibliotek` folder in VS Code (**File → Open Folder**). Changes show up after a browser refresh.
+Using a different folder name? Change `base_url` in `initialize.php`.
 
 ## Login Details
 **Admin (demo account — change the password after installing):**
