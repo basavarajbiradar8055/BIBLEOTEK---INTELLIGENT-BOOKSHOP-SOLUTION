@@ -11,16 +11,18 @@ The project is built on a free open-source PHP "Online Book Shop System" templat
 ## Features
 - Customer registration and login
 - Book browsing by category and subcategory
-- Book search functionality
+- Book search (title, author, description)
 - Shopping cart management
-- Checkout with PayPal payment integration
-- Admin dashboard with real-time statistics
+- Checkout with Cash on Delivery or PayPal (sandbox / test mode)
+- Admin dashboard with totals for books, pending orders and sales
 - Book and inventory management
-- Order tracking and management
-- Sales report generation
+- Order tracking and status updates
+- Sales report by date range
+- System settings (shop name, logo, about page)
 
 ## Technologies Used
-- **Frontend:** HTML, CSS, JavaScript, Bootstrap
+- **Frontend:** HTML, CSS, JavaScript, Bootstrap, jQuery
+- **Admin theme:** AdminLTE
 - **Backend:** PHP
 - **Database:** MySQL
 - **Server:** Apache (XAMPP)
@@ -28,23 +30,33 @@ The project is built on a free open-source PHP "Online Book Shop System" templat
 
 ## Project Structure
 - `admin/` – Admin panel pages
-- `classes/` – PHP backend classes
+- `classes/` – PHP backend classes (login, orders, cart, settings)
 - `inc/` – Header, footer, navigation includes
 - `database/` – SQL database file
-- `assets/` – CSS and JavaScript files
-- `uploads/` – Product image uploads
+- `assets/` – Website CSS and JavaScript
+- `dist/` and `plugins/` – AdminLTE theme and the libraries the pages load (jQuery, Bootstrap, DataTables, etc.)
+- `uploads/` – Logo, cover and product images
 
 ## Getting Started
-1. Install XAMPP
-2. Copy project to `C:\xampp\htdocs\book_shop`
-3. Open phpMyAdmin and create database `book_shop_db`
+1. Install XAMPP and start Apache and MySQL
+2. Copy the project to `C:\xampp\htdocs\book_shop` (the folder must be named `book_shop`, or change `base_url` in `initialize.php`)
+3. Open phpMyAdmin and create a database named `book_shop_db`
 4. Import `database/book_shop_db.sql`
-5. Open browser and go to `http://localhost/book_shop`
+5. Open `http://localhost/book_shop` in the browser (admin panel: `http://localhost/book_shop/admin`)
 
 ## Login Details
-**Admin:**
+**Admin (demo account — change the password after installing):**
 - Username: `admin`
 - Password: `admin123`
+
+## Security Improvements
+After the internship I cleaned up the code and fixed common security problems from the template:
+- Admin and customer login use **prepared statements**, so SQL injection like `' OR 1=1 --` no longer works
+- Values from the web address are escaped before they are used in SQL queries
+- Only known pages can be opened through `?p=` / `?page=` (no access to other files)
+- Search text is escaped before it is shown on the page (prevents script injection)
+- Customers can only view their own orders and update their own account
+- Removed unused files left over from the template
 
 ## Future Enhancements
 - Mobile app support
@@ -52,8 +64,10 @@ The project is built on a free open-source PHP "Online Book Shop System" templat
 - Multi-branch management
 - Advanced sales analytics
 - Email/SMS notifications
+- Prepared statements in the remaining admin queries
+- Store passwords with `password_hash()` instead of MD5
 
 ## Internship Details
 - **Company:** Dotch Endeavours Pvt. Ltd
-- **Duration:** 12 weeks (April 2025 – July 2025)
+- **Duration:** 12 weeks (28 April 2025 – 28 July 2025)
 - **Certificate ID:** HVLBHS-CE002302
