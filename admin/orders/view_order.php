@@ -11,7 +11,13 @@ if(!isset($_GET['id'])){
     $_settings->set_flashdata('error','No order ID Provided.');
     redirect('admin/?page=orders');
 }
-$order = $conn->query("SELECT o.*,concat(c.firstname,' ',c.lastname) as client FROM `orders` o inner join clients c on c.id = o.client_id where o.id = '{$_GET['id']}' ");
+$order_id = $conn->real_escape_string($_GET['id']);
+$where = "o.id = '{$order_id}'";
+if(isset($_GET['view'])){
+    // opened from "My Account": a customer can only see their own orders
+    $where .= " and o.client_id = '".$conn->real_escape_string($_settings->userdata('id'))."'";
+}
+$order = $conn->query("SELECT o.*,concat(c.firstname,' ',c.lastname) as client FROM `orders` o inner join clients c on c.id = o.client_id where {$where} ");
 if($order->num_rows > 0){
     foreach($order->fetch_assoc() as $k => $v){
         $$k = $v;

@@ -7,7 +7,15 @@
      <?php require_once('inc/topBarNav.php') ?>
      <?php require_once('inc/navigation.php') ?>
               
-     <?php $page = isset($_GET['page']) ? $_GET['page'] : 'home';  ?>
+     <?php
+        // escape every value from the web address before the pages use it in SQL queries
+        foreach($_GET as $key => $value){
+            $_GET[$key] = is_string($value) ? $conn->real_escape_string($value) : '';
+        }
+        // page names may only use letters, _ and / (no dots), so files outside admin/ cannot be opened
+        $page = isset($_GET['page']) ? $_GET['page'] : 'home';
+        if(!preg_match('/^[a-z_\/]+$/', $page)) $page = 'not_found';
+     ?>
       <!-- Content Wrapper. Contains page content -->
       <div class="content-wrapper bg-dark pt-3" style="min-height: 567.854px;">
      

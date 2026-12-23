@@ -7,7 +7,6 @@ class Login extends DBConnection {
 		$this->settings = $_settings;
 
 		parent::__construct();
-		ini_set('display_error', 1);
 	}
 	public function __destruct(){
 		parent::__destruct();
@@ -16,9 +15,12 @@ class Login extends DBConnection {
 		echo "<h1>Access Denied</h1> <a href='".base_url."'>Go Back.</a>";
 	}
 	public function login(){
-		extract($_POST);
-
-		$qry = $this->conn->query("SELECT * from users where username = '$username' and password = md5('$password') ");
+		// prepared statement: the username and password are sent separately from the SQL,
+		// so typing something like ' OR 1=1 -- cannot change the query
+		$stmt = $this->conn->prepare("SELECT * FROM users WHERE username = ? AND password = md5(?)");
+		$stmt->bind_param("ss", $_POST['username'], $_POST['password']);
+		$stmt->execute();
+		$qry = $stmt->get_result();
 		if($qry->num_rows > 0){
 			foreach($qry->fetch_array() as $k => $v){
 				if(!is_numeric($k) && $k != 'password'){
@@ -29,7 +31,7 @@ class Login extends DBConnection {
 			$this->settings->set_userdata('login_type',1);
 		return json_encode(array('status'=>'success'));
 		}else{
-		return json_encode(array('status'=>'incorrect','last_qry'=>"SELECT * from users where username = '$username' and password = md5('$password') "));
+		return json_encode(array('status'=>'incorrect'));
 		}
 	}
 	public function logout(){
@@ -38,8 +40,10 @@ class Login extends DBConnection {
 		}
 	}
 	function login_user(){
-		extract($_POST);
-		$qry = $this->conn->query("SELECT * from clients where email = '$email' and password = md5('$password') ");
+		$stmt = $this->conn->prepare("SELECT * FROM clients WHERE email = ? AND password = md5(?)");
+		$stmt->bind_param("ss", $_POST['email'], $_POST['password']);
+		$stmt->execute();
+		$qry = $stmt->get_result();
 		if($qry->num_rows > 0){
 			foreach($qry->fetch_array() as $k => $v){
 				$this->settings->set_userdata($k,$v);

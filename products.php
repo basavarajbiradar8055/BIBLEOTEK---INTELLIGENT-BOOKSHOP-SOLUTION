@@ -75,7 +75,7 @@ elseif(isset($_GET['s'])){
                 <div class="tab-pane fade show active" id="book">
                     <?php 
                             if(isset($_GET['search'])){
-                                echo "<h4 class='text-center'><b>Search Result for '".$_GET['search']."'</b></h4>";
+                                echo "<h4 class='text-center'><b>Search Result for '".htmlspecialchars(stripslashes($_GET['search']))."'</b></h4>";
                             }
                         ?>
                     

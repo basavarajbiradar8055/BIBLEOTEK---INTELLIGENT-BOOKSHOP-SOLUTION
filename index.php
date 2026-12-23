@@ -4,16 +4,18 @@
 <?php require_once('inc/header.php') ?>
 <body>
 <?php require_once('inc/topBarNav.php') ?>
-<?php $page = isset($_GET['p']) ? $_GET['p'] : 'home';  ?>
-<?php 
-    if(!file_exists($page.".php") && !is_dir($page)){
-        include '404.html';
-    }else{
-    if(is_dir($page))
-        include $page.'/index.php';
-    else
+<?php
+    // escape every value from the web address before the pages use it in SQL queries
+    foreach($_GET as $key => $value){
+        $_GET[$key] = is_string($value) ? $conn->real_escape_string($value) : '';
+    }
+    // only these pages can be opened with ?p=
+    $pages = array('home', 'about', 'products', 'view_product', 'view_categories', 'cart', 'checkout', 'my_account', 'edit_account');
+    $page = isset($_GET['p']) ? $_GET['p'] : 'home';
+    if(in_array($page, $pages)){
         include $page.'.php';
-
+    }else{
+        include '404.html';
     }
 ?>
 <?php require_once('inc/footer.php') ?>

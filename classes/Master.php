@@ -263,46 +263,35 @@ Class Master extends DBConnection {
 
 	}
 	function register(){
-		extract($_POST);
+		// only these form fields are saved, and every value is escaped before it goes into SQL
+		$fields = array('firstname','lastname','gender','contact','email','password','default_delivery_address');
+		$_POST['password'] = md5($_POST['password'] ?? '');
 		$data = "";
-		$_POST['password'] = md5($_POST['password']);
-		foreach($_POST as $k =>$v){
-			if(!in_array($k,array('id'))){
-				if(!empty($data)) $data .=",";
-				$data .= " `{$k}`='{$v}' ";
-			}
+		foreach($fields as $k){
+			$v = $this->conn->real_escape_string($_POST[$k] ?? '');
+			if(!empty($data)) $data .=",";
+			$data .= " `{$k}`='{$v}' ";
 		}
-		$check = $this->conn->query("SELECT * FROM `clients` where `email` = '{$email}' ".(!empty($id) ? " and id != {$id} " : "")." ")->num_rows;
+		$email = $this->conn->real_escape_string($_POST['email'] ?? '');
+		$check = $this->conn->query("SELECT * FROM `clients` where `email` = '{$email}' ")->num_rows;
 		if($this->capture_err())
 			return $this->capture_err();
 		if($check > 0){
 			$resp['status'] = 'failed';
 			$resp['msg'] = "Email already taken.";
 			return json_encode($resp);
-			exit;
 		}
-		if(empty($id)){
-			$sql = "INSERT INTO `clients` set {$data} ";
-			$save = $this->conn->query($sql);
-			$id = $this->conn->insert_id;
-		}else{
-			$sql = "UPDATE `clients` set {$data} where id = '{$id}' ";
-			$save = $this->conn->query($sql);
-		}
+		$save = $this->conn->query("INSERT INTO `clients` set {$data} ");
 		if($save){
 			$resp['status'] = 'success';
-			if(empty($id))
-				$this->settings->set_flashdata('success',"Account successfully created.");
-			else
-				$this->settings->set_flashdata('success',"Account successfully updated.");
-			foreach($_POST as $k =>$v){
-					$this->settings->set_userdata($k,$v);
+			$this->settings->set_flashdata('success',"Account successfully created.");
+			foreach($fields as $k){
+				$this->settings->set_userdata($k,$_POST[$k] ?? '');
 			}
-			$this->settings->set_userdata('id',$id);
-
+			$this->settings->set_userdata('id',$this->conn->insert_id);
 		}else{
 			$resp['status'] = 'failed';
-			$resp['err'] = $this->conn->error."[{$sql}]";
+			$resp['err'] = $this->conn->error;
 		}
 		return json_encode($resp);
 	}
@@ -465,46 +454,44 @@ Class Master extends DBConnection {
 		return json_encode($resp);
 	}
 	function update_account(){
-		extract($_POST);
-		$data = "";
-		if(!empty($password)){
-			$_POST['password'] = md5($password);
-			if(md5($cpassword) != $this->settings->userdata('password')){
+		$id = $this->settings->userdata('id');  // always the logged-in customer, never an id sent by the form
+		if(!empty($_POST['password'])){
+			if(md5($_POST['cpassword'] ?? '') != $this->settings->userdata('password')){
 				$resp['status'] = 'failed';
 				$resp['msg'] = "Current Password is Incorrect";
 				return json_encode($resp);
-				exit;
 			}
-
+			$_POST['password'] = md5($_POST['password']);
 		}
-		$check = $this->conn->query("SELECT * FROM `clients`  where `email`='{$email}' and `id` != $id ")->num_rows;
+		$email = $this->conn->real_escape_string($_POST['email'] ?? '');
+		$check = $this->conn->query("SELECT * FROM `clients` where `email`='{$email}' and `id` != '{$id}' ")->num_rows;
 		if($check > 0){
 			$resp['status'] = 'failed';
 			$resp['msg'] = "Email already taken.";
 			return json_encode($resp);
-			exit;
 		}
-		foreach($_POST as $k =>$v){
-			if($k == 'cpassword' || ($k == 'password' && empty($v)))
+		// only these form fields are saved; an empty password field keeps the old password
+		$fields = array('firstname','lastname','gender','contact','email','password','default_delivery_address');
+		$saved = array();
+		$data = "";
+		foreach($fields as $k){
+			if(!isset($_POST[$k]) || ($k == 'password' && empty($_POST[$k])))
 				continue;
-				if(!empty($data)) $data .=",";
-					$data .= " `{$k}`='{$v}' ";
+			$saved[$k] = $_POST[$k];
+			if(!empty($data)) $data .=",";
+			$data .= " `{$k}`='".$this->conn->real_escape_string($_POST[$k])."' ";
 		}
-		$save = $this->conn->query("UPDATE `clients` set $data where id = $id ");
+		$save = $this->conn->query("UPDATE `clients` set {$data} where id = '{$id}' ");
 		if($save){
-			foreach($_POST as $k =>$v){
-				if($k != 'cpassword')
+			foreach($saved as $k => $v){
 				$this->settings->set_userdata($k,$v);
 			}
-			
-			$this->settings->set_userdata('id',$this->conn->insert_id);
 			$resp['status'] = 'success';
 		}else{
 			$resp['status'] = 'failed';
 			$resp['error'] = $this->conn->error;
 		}
 		return json_encode($resp);
-
 	}
 }
 
