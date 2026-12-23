@@ -1,6 +1,3 @@
-﻿plugins/
-libs/
-build/
-book_shop/
-dist/
-.git/
+# Operating system files
+.DS_Store
+Thumbs.db
