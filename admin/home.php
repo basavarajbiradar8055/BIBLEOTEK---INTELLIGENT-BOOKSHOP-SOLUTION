@@ -6,11 +6,12 @@
               <span class="info-box-icon bg-light elevation-1"><i class="fas fa-book-open"></i></span>
 
               <div class="info-box-content">
-                <span class="info-box-text">Total Books</span>
+                <span class="info-box-text">Books in Stock</span>
                 <span class="info-box-number">
                   <?php 
                     $inv = $conn->query("SELECT sum(quantity) as total FROM inventory ")->fetch_assoc()['total'];
-                    $sales = $conn->query("SELECT sum(quantity) as total FROM order_list where order_id in (SELECT order_id FROM sales) ")->fetch_assoc()['total'];
+                    // copies sold in orders that are not cancelled (status 4 = cancelled)
+                    $sales = $conn->query("SELECT SUM(ol.quantity) AS total FROM order_list ol JOIN orders o ON o.id = ol.order_id WHERE o.status != 4")->fetch_assoc()['total'];
                     echo number_format($inv - $sales);
                   ?>
                   <?php ?>
@@ -29,7 +30,7 @@
                 <span class="info-box-text">Pending Orders</span>
                 <span class="info-box-number">
                   <?php 
-                    $pending = $conn->query("SELECT sum(id) as total FROM `orders` where status = '0' ")->fetch_assoc()['total'];
+                    $pending = $conn->query("SELECT COUNT(*) AS total FROM `orders` WHERE status = 0")->fetch_assoc()['total'];
                     echo number_format($pending);
                   ?>
                 </span>
@@ -51,8 +52,8 @@
                 <span class="info-box-text">Total Sales</span>
                 <span class="info-box-number">
                 <?php 
-                    $sales = $conn->query("SELECT sum(amount) as total FROM `orders` where status = '0' ")->fetch_assoc()['total'];
-                    echo number_format($sales);
+                    $sales = $conn->query("SELECT SUM(amount) AS total FROM `orders` WHERE status != 4")->fetch_assoc()['total'];
+                    echo '&#8377;'.number_format($sales);
                   ?>
                 </span>
               </div>

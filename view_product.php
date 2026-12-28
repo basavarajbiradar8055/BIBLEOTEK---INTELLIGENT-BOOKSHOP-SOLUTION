@@ -13,6 +13,10 @@ if(!$book){
 }
 $id = $book['id'];
 $stock = $conn->query("SELECT * FROM inventory WHERE product_id = {$id} ORDER BY id LIMIT 1")->fetch_assoc();
+// copies left = copies added to stock - copies in orders that are not cancelled (status 4)
+$sold = $conn->query("SELECT SUM(ol.quantity) AS sold FROM order_list ol JOIN orders o ON o.id = ol.order_id
+                      WHERE ol.product_id = {$id} AND o.status != 4")->fetch_assoc()['sold'];
+$available = $stock ? $stock['quantity'] - (int)$sold : 0;
 
 // all pictures of this book (the first one is the cover)
 $images = array();
@@ -84,10 +88,10 @@ $similar = $conn->query("SELECT p.*, {$price_sql},
 
                 <?php if($stock): ?>
                     <p class="bt-detail-price"><?php echo rupees($stock['price']) ?></p>
-                    <?php if($stock['quantity'] <= 0): ?>
+                    <?php if($available <= 0): ?>
                         <p class="bt-stock out"><i class="fa fa-times-circle"></i> Out of stock</p>
-                    <?php elseif($stock['quantity'] <= 10): ?>
-                        <p class="bt-stock low"><i class="fa fa-exclamation-circle"></i> Only <?php echo $stock['quantity'] ?> left</p>
+                    <?php elseif($available <= 10): ?>
+                        <p class="bt-stock low"><i class="fa fa-exclamation-circle"></i> Only <?php echo $available ?> left</p>
                     <?php else: ?>
                         <p class="bt-stock"><i class="fa fa-check-circle"></i> In stock</p>
                     <?php endif; ?>
@@ -95,8 +99,8 @@ $similar = $conn->query("SELECT p.*, {$price_sql},
                     <form id="add-cart" class="bt-cart-form">
                         <input type="hidden" name="price" value="<?php echo $stock['price'] ?>">
                         <input type="hidden" name="inventory_id" value="<?php echo $stock['id'] ?>">
-                        <input type="number" name="quantity" value="1" min="1" max="<?php echo max(1, (int)$stock['quantity']) ?>" aria-label="Quantity">
-                        <button class="btn bt-btn" type="submit" <?php echo $stock['quantity'] <= 0 ? 'disabled' : '' ?>>
+                        <input type="number" name="quantity" value="1" min="1" max="<?php echo max(1, $available) ?>" aria-label="Quantity">
+                        <button class="btn bt-btn" type="submit" <?php echo $available <= 0 ? 'disabled' : '' ?>>
                             <i class="fa fa-shopping-cart"></i> Add to cart
                         </button>
                     </form>
