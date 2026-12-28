@@ -10692,14 +10692,6 @@ fieldset:disabled .btn {
     border: 2px solid var(--bs-primary);
 }
 
-button.navbar-toggler {
-    border: unset;
-    font-size: 12px;
-    position: absolute;
-    left: 0;
-    top: 3vh;
-}
-
 button.navbar-toggler:focus {
     border: unset !important;
     box-shadow: unset;
@@ -10723,13 +10715,4 @@ button.navbar-toggler:focus {
 
 input.cart-qty[type=number] {
     -moz-appearance: textfield;
-}
-
-@media (max-width:900px) {
-    .navbar>.container {
-        justify-content: center !important;
-    }
-    .row {
-        display: block !important;
-    }
 }

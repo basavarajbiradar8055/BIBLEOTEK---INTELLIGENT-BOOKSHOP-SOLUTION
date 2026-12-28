@@ -36,7 +36,7 @@ $total = 0;
                             <textarea id="" cols="30" rows="3" name="delivery_address" class="form-control" style="resize:none"><?php echo $_settings->userdata('default_delivery_address') ?></textarea>
                         </div>
                         <div class="col">
-                            <span><h4><b>Total:</b> <?php echo number_format($total) ?></h4></span>
+                            <span><h4><b>Total:</b> <?php echo rupees($total) ?></h4></span>
                         </div>
                         <hr>
                         <div class="col my-3">

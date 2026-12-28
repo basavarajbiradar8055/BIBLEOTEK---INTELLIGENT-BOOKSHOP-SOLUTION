@@ -1,9 +1,13 @@
-<section class="py-5">
+<header class="bt-page-head">
     <div class="container">
-        <div class="card rounded-0">
-            <div class="card-body">
-                <?php include "about.html" ?>
-            </div>
+        <nav class="bt-crumbs"><a href="./">Home</a> <span>/</span> About</nav>
+        <h1>About Bibliotek</h1>
+    </div>
+</header>
+<section class="bt-section">
+    <div class="container">
+        <div class="bt-about">
+            <?php include "about.html" ?>
         </div>
     </div>
 </section>

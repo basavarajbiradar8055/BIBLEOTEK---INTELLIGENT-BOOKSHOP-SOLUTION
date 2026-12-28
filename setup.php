@@ -1,5 +1,5 @@
 <?php
-// One-time setup: creates the database and loads database/bibliotek_db.sql into it.
+// One-time setup: creates the database and loads database/bibliotek.sql into it.
 // Start Apache and MySQL in XAMPP, then open http://localhost/bibliotek/setup.php once.
 require_once('initialize.php');
 mysqli_report(MYSQLI_REPORT_OFF);  // errors are checked with the if-statements below
@@ -17,7 +17,7 @@ if($conn->query("SHOW TABLES")->num_rows > 0){
 }
 
 // load the tables and sample data from the SQL file
-$sql = file_get_contents(__DIR__.'/database/bibliotek_db.sql');
+$sql = file_get_contents(__DIR__.'/database/bibliotek.sql');
 if($conn->multi_query($sql)){
     do {
         if($result = $conn->store_result()) $result->free();

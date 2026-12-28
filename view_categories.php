@@ -1,62 +1,40 @@
-<?php 
-$title = "All Book Categories";
-$sub_title = "";
-if(isset($_GET['c']) && isset($_GET['s'])){
-    $cat_qry = $conn->query("SELECT * FROM categories where md5(id) = '{$_GET['c']}'");
-    if($cat_qry->num_rows > 0){
-        $title = $cat_qry->fetch_assoc()['category'];
-    }
- $sub_cat_qry = $conn->query("SELECT * FROM sub_categories where md5(id) = '{$_GET['s']}'");
-    if($sub_cat_qry->num_rows > 0){
-        $sub_title = $sub_cat_qry->fetch_assoc()['sub_category'];
-    }
-}
-elseif(isset($_GET['c'])){
-    $cat_qry = $conn->query("SELECT * FROM categories where md5(id) = '{$_GET['c']}'");
-    if($cat_qry->num_rows > 0){
-        $title = $cat_qry->fetch_assoc()['category'];
-    }
-}
-elseif(isset($_GET['s'])){
-    $sub_cat_qry = $conn->query("SELECT * FROM sub_categories where md5(id) = '{$_GET['s']}'");
-    if($sub_cat_qry->num_rows > 0){
-        $title = $sub_cat_qry->fetch_assoc()['sub_category'];
-    }
-}
+<?php
+// All categories with their sub categories and how many books each has
+$cat_icons = array('Educational' => 'fa-graduation-cap', 'Fiction' => 'fa-feather-alt', 'Novels' => 'fa-dragon', 'Non-Fiction' => 'fa-seedling');
+$categories = $conn->query("SELECT c.*, COUNT(p.id) AS books
+                            FROM categories c
+                            LEFT JOIN products p ON p.category_id = c.id AND p.status = 1
+                            WHERE c.status = 1
+                            GROUP BY c.id
+                            ORDER BY c.id");
 ?>
-<!-- Header-->
-<header class="bg-dark py-5" id="main-header">
-    <div class="container px-4 px-lg-5 my-5">
-        <div class="text-center text-white">
-            <h1 class="display-4 fw-bolder"><?php echo $title ?></h1>
-            <p class="lead fw-normal text-white-50 mb-0"><?php echo $sub_title ?></p>
-        </div>
+<header class="bt-page-head">
+    <div class="container">
+        <nav class="bt-crumbs"><a href="./">Home</a> <span>/</span> Categories</nav>
+        <h1>All Categories</h1>
     </div>
 </header>
-<!-- Section-->
-<section class="py-5">
-    <div class="container px-4 px-lg-5 mt-5">
-        <div class="row gx-2 gx-lg-5 row-cols-1 row-cols-md-2 row-cols-xl-2 justify-content-center">
-           
-            <?php 
-                $whereData = "";
-                $categories = $conn->query("SELECT * FROM `categories` where status = 1 order by category asc ");
-                while($row = $categories->fetch_assoc()):
-                    foreach($row as $k=> $v){
-                        $row[$k] = trim(stripslashes($v));
-                    }
-                    $row['description'] = strip_tags(stripslashes(html_entity_decode($row['description'])));
+
+<section class="bt-section pt-4">
+    <div class="container">
+        <div class="row g-4">
+            <?php while($cat = $categories->fetch_assoc()):
+                $subs = $conn->query("SELECT * FROM sub_categories WHERE status = 1 AND parent_id = {$cat['id']} ORDER BY sub_category");
             ?>
-            <div class="col mb-6 mb-2">
-                <a href="./?p=products&c=<?php echo md5($row['id']) ?>" class="card category-item text-dark">
-                    <div class="card-body p-4">
-                        <div class="">
-                            <!-- Product name-->
-                            <h5 class="fw-bolder border-bottom border-primary"><?php echo $row['category'] ?></h5>
+            <div class="col-md-6">
+                <div class="bt-cat-big">
+                    <span class="bt-cat-icon"><i class="fa <?php echo isset($cat_icons[$cat['category']]) ? $cat_icons[$cat['category']] : 'fa-book' ?>"></i></span>
+                    <div>
+                        <h2><a href="./?p=products&c=<?php echo md5($cat['id']) ?>"><?php echo $cat['category'] ?></a></h2>
+                        <p class="text-muted mb-2"><?php echo $cat['books'] ?> books</p>
+                        <p><?php echo strip_tags(stripslashes(html_entity_decode($cat['description']))) ?></p>
+                        <div class="bt-sub-chips">
+                            <?php while($sub = $subs->fetch_assoc()): ?>
+                                <a href="./?p=products&c=<?php echo md5($cat['id']) ?>&s=<?php echo md5($sub['id']) ?>"><?php echo $sub['sub_category'] ?></a>
+                            <?php endwhile; ?>
                         </div>
-                        <p class="m-0 truncate"><?php echo $row['description'] ?></p>
                     </div>
-                </a>
+                </div>
             </div>
             <?php endwhile; ?>
         </div>

@@ -13,26 +13,18 @@
                 <?php 
                     $qry = $conn->query("SELECT c.*,p.title,i.price,p.id as pid from `cart` c inner join `inventory` i on i.id=c.inventory_id inner join products p on p.id = i.product_id where c.client_id = ".$_settings->userdata('id'));
                     while($row= $qry->fetch_assoc()):
-                        $upload_path = base_app.'/uploads/product_'.$row['pid'];
-                        $img = "";
                         foreach($row as $k=> $v){
                             $row[$k] = trim(stripslashes($v));
-                        }
-                        if(is_dir($upload_path)){
-                            $fileO = scandir($upload_path);
-                            if(isset($fileO[2]))
-                                $img = "uploads/product_".$row['pid']."/".$fileO[2];
-                            // var_dump($fileO);
                         }
                 ?>
                     <div class="d-flex w-100 justify-content-between  mb-2 py-2 border-bottom cart-item">
                         <div class="d-flex align-items-center col-8">
                             <span class="mr-2"><a href="javascript:void(0)" class="btn btn-sm btn-outline-danger rem_item" data-id="<?php echo $row['id'] ?>"><i class="fa fa-trash"></i></a></span>
-                            <img src="<?php echo validate_image($img) ?>" loading="lazy" class="cart-prod-img mr-2 mr-sm-2" alt="">
+                            <img src="<?php echo book_cover($row['pid']) ?>" loading="lazy" class="cart-prod-img mr-2 mr-sm-2" alt="">
                             <div>
                                 <p class="mb-1 mb-sm-1"><?php echo $row['title'] ?></p>
                                 
-                                <p class="mb-1 mb-sm-1"><small><b>Price:</b> <span class="price"><?php echo number_format($row['price']) ?></span></small></p>
+                                <p class="mb-1 mb-sm-1"><small><b>Price:</b> &#8377;<span class="price"><?php echo number_format($row['price']) ?></span></small></p>
                                 <div>
                                 <div class="input-group" style="width:130px !important">
                                     <div class="input-group-prepend">
@@ -47,13 +39,13 @@
                             </div>
                         </div>
                         <div class="col text-right align-items-center d-flex justify-content-end">
-                            <h4><b class="total-amount"><?php echo number_format($row['price'] * $row['quantity']) ?></b></h4>
+                            <h4>&#8377;<b class="total-amount"><?php echo number_format($row['price'] * $row['quantity']) ?></b></h4>
                         </div>
                     </div>
                 <?php endwhile; ?>
                 <div class="d-flex w-100 justify-content-between mb-2 py-2 border-bottom">
                     <div class="col-8 d-flex justify-content-end"><h4>Grand Total:</h4></div>
-                    <div class="col d-flex justify-content-end"><h4 id="grand-total">-</h4></div>
+                    <div class="col d-flex justify-content-end"><h4>&#8377;<span id="grand-total">-</span></h4></div>
                 </div>
             </div>
         </div>
@@ -72,7 +64,7 @@
             amount = parseFloat(amount)
             total += amount
         })
-        $('#grand-total').text(parseFloat(total).toLocaleString('en-US'))
+        $('#grand-total').text(parseFloat(total).toLocaleString('en-IN'))
     }
     function qty_change($type,_this){
         var qty = _this.closest('.cart-item').find('.cart-qty').val()
@@ -89,7 +81,7 @@
         }
         price = parseFloat(price)
         // console.log(qty,price)
-        new_total = parseFloat(qty * price).toLocaleString('en-US')
+        new_total = parseFloat(qty * price).toLocaleString('en-IN')
         _this.closest('.cart-item').find('.cart-qty').val(qty)
         _this.closest('.cart-item').find('.total-amount').text(new_total)
         calc_total()

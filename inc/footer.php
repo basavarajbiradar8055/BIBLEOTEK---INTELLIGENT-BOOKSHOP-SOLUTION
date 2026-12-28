@@ -55,10 +55,38 @@
     }
   })
 </script>
-<!-- Footer-->
-<footer class="py-5 bg-dark">
-            
-        </footer>
+<!-- Footer -->
+<footer class="bt-footer">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <a class="bt-footer-brand" href="./"><?php echo $_settings->info('short_name') ?></a>
+                <p>An online bookshop for students and readers: programming and data books, Indian and world classics, novels and self-help.</p>
+            </div>
+            <div class="col-6 col-lg-3">
+                <h3>Shop</h3>
+                <a href="./?p=products">All books</a>
+                <a href="./?p=view_categories">Categories</a>
+                <a href="./?p=products&sort=new">New arrivals</a>
+                <a href="./?p=about">About us</a>
+            </div>
+            <div class="col-6 col-lg-4">
+                <h3>My account</h3>
+                <?php if(isset($_SESSION['userdata']['id'])): ?>
+                    <a href="./?p=my_account">My orders</a>
+                    <a href="./?p=cart">My cart</a>
+                    <a href="logout.php">Log out</a>
+                <?php else: ?>
+                    <a href="javascript:void(0)" onclick="uni_modal('', 'login.php')">Log in</a>
+                    <a href="javascript:void(0)" onclick="uni_modal('', 'registration.php', 'mid-large')">Create an account</a>
+                <?php endif; ?>
+            </div>
+        </div>
+        <div class="bt-footer-bottom">
+            &copy; <?php echo date('Y') ?> Bibliotek &middot; Internship project by Basavaraj Biradar
+        </div>
+    </div>
+</footer>
 
    
     <!-- Resolve conflict in jQuery UI tooltip with Bootstrap tooltip -->
@@ -93,26 +121,3 @@
     <!-- <script src="<?php echo base_url ?>plugins/overlayScrollbars/js/jquery.overlayScrollbars.min.js"></script> -->
     <!-- AdminLTE App -->
     <script src="<?php echo base_url ?>dist/js/adminlte.js"></script>
-    <div class="daterangepicker ltr show-ranges opensright">
-      <div class="ranges">
-        <ul>
-          <li data-range-key="Today">Today</li>
-          <li data-range-key="Yesterday">Yesterday</li>
-          <li data-range-key="Last 7 Days">Last 7 Days</li>
-          <li data-range-key="Last 30 Days">Last 30 Days</li>
-          <li data-range-key="This Month">This Month</li>
-          <li data-range-key="Last Month">Last Month</li>
-          <li data-range-key="Custom Range">Custom Range</li>
-        </ul>
-      </div>
-      <div class="drp-calendar left">
-        <div class="calendar-table"></div>
-        <div class="calendar-time" style="display: none;"></div>
-      </div>
-      <div class="drp-calendar right">
-        <div class="calendar-table"></div>
-        <div class="calendar-time" style="display: none;"></div>
-      </div>
-      <div class="drp-buttons"><span class="drp-selected"></span><button class="cancelBtn btn btn-sm btn-default" type="button">Cancel</button><button class="applyBtn btn btn-sm btn-primary" disabled="disabled" type="button">Apply</button> </div>
-    </div>
-    <div class="jqvmap-label" style="display: none; left: 1093.83px; top: 394.361px;">Idaho</div>

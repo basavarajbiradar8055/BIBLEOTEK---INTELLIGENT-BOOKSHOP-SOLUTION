@@ -25,6 +25,21 @@ function validate_image($file){
 		return base_url.'dist/img/no-image-available.png';
 	}
 }
+// The first picture inside uploads/product_<id>/ is the book's cover
+function book_cover($id){
+	$folder = 'uploads/product_'.$id.'/';
+	if(is_dir(base_app.$folder)){
+		$files = array_values(array_diff(scandir(base_app.$folder), array('.', '..')));
+		if(count($files) > 0){
+			return validate_image($folder.$files[0]);
+		}
+	}
+	return validate_image('');
+}
+// Show a price in Indian rupees, for example 1299 becomes ₹1,299
+function rupees($amount){
+	return '&#8377;'.number_format((float)$amount);
+}
 function isMobileDevice(){
     $aMobileUA = array(
         '/iphone/i' => 'iPhone', 

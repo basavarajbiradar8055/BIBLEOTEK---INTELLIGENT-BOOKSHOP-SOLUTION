@@ -1,164 +1,128 @@
-<?php 
-$title = "";
-$sub_title = "";
-if(isset($_GET['c']) && isset($_GET['s'])){
-    $cat_qry = $conn->query("SELECT * FROM categories where md5(id) = '{$_GET['c']}'");
-    if($cat_qry->num_rows > 0){
-        $result =$cat_qry->fetch_assoc();
-        $title = $result['category'];
-        $cat_description = $result['description'];
+<?php
+// Book list: all books, one category (?c=), one sub category (?s=) or a search (?search=)
+// ($_GET values are already escaped in index.php)
+$title = "All Books";
+$crumbs = array();
+$where = "p.status = 1";
+
+if(isset($_GET['c']) && $_GET['c'] != ''){
+    $cat = $conn->query("SELECT * FROM categories WHERE md5(id) = '{$_GET['c']}'")->fetch_assoc();
+    if($cat){
+        $title = $cat['category'];
+        $crumbs[] = array($cat['category'], "./?p=products&c=".$_GET['c']);
     }
- $sub_cat_qry = $conn->query("SELECT * FROM sub_categories where md5(id) = '{$_GET['s']}'");
-    if($sub_cat_qry->num_rows > 0){
-        $result =$sub_cat_qry->fetch_assoc();
-        $sub_title = $result['sub_category'];
-        $sub_cat_description = $result['description'];
-    }
+    $where .= " AND md5(p.category_id) = '{$_GET['c']}'";
 }
-elseif(isset($_GET['c'])){
-    $cat_qry = $conn->query("SELECT * FROM categories where md5(id) = '{$_GET['c']}'");
-    if($cat_qry->num_rows > 0){
-        $result =$cat_qry->fetch_assoc();
-        $title = $result['category'];
-        $cat_description = $result['description'];
+if(isset($_GET['s']) && $_GET['s'] != ''){
+    $sub = $conn->query("SELECT * FROM sub_categories WHERE md5(id) = '{$_GET['s']}'")->fetch_assoc();
+    if($sub){
+        $title = $sub['sub_category'];
+        $crumbs[] = array($sub['sub_category'], "");
     }
+    $where .= " AND md5(p.sub_category_id) = '{$_GET['s']}'";
 }
-elseif(isset($_GET['s'])){
-    $sub_cat_qry = $conn->query("SELECT * FROM sub_categories where md5(id) = '{$_GET['s']}'");
-    if($sub_cat_qry->num_rows > 0){
-        $result =$sub_cat_qry->fetch_assoc();
-        $sub_title = $result['sub_category'];
-        $sub_cat_description = $result['description'];
-    }
+if(isset($_GET['search']) && $_GET['search'] != ''){
+    $search = $_GET['search'];
+    $title = "Results for \"".htmlspecialchars(stripslashes($search))."\"";
+    $where .= " AND (p.title LIKE '%{$search}%' OR p.author LIKE '%{$search}%' OR p.description LIKE '%{$search}%')";
 }
+
+// sorting: only these four choices are allowed
+$sorts = array(
+    'new'   => array('Newest first', 'p.date_created DESC'),
+    'low'   => array('Price: low to high', 'price ASC'),
+    'high'  => array('Price: high to low', 'price DESC'),
+    'title' => array('Title: A to Z', 'p.title ASC'),
+);
+$sort = (isset($_GET['sort']) && isset($sorts[$_GET['sort']])) ? $_GET['sort'] : 'new';
+
+$books = $conn->query("SELECT p.*, (SELECT MIN(price) FROM inventory WHERE product_id = p.id) AS price
+                       FROM products p
+                       WHERE {$where}
+                       ORDER BY {$sorts[$sort][1]}");
+
+// categories and their sub categories for the side menu
+$menu = array();
+$cats = $conn->query("SELECT * FROM categories WHERE status = 1 ORDER BY id");
+while($c = $cats->fetch_assoc()){
+    $c['subs'] = array();
+    $subs = $conn->query("SELECT * FROM sub_categories WHERE status = 1 AND parent_id = {$c['id']} ORDER BY sub_category");
+    while($s = $subs->fetch_assoc()) $c['subs'][] = $s;
+    $menu[] = $c;
+}
+$current_c = isset($_GET['c']) ? $_GET['c'] : '';
+$current_s = isset($_GET['s']) ? $_GET['s'] : '';
 ?>
-<!-- Header-->
-<header class="bg-dark py-5" id="main-header">
-    <div class="container px-4 px-lg-5 my-5">
-        <div class="text-center text-white">
-            <h1 class="display-4 fw-bolder"><?php echo $title ?></h1>
-            <p class="lead fw-normal text-white-50 mb-0"><?php echo $sub_title ?></p>
-        </div>
+<header class="bt-page-head">
+    <div class="container">
+        <nav class="bt-crumbs">
+            <a href="./">Home</a> <span>/</span> <a href="./?p=products">Books</a>
+            <?php foreach($crumbs as $crumb): ?>
+                <span>/</span> <?php echo $crumb[1] ? '<a href="'.$crumb[1].'">'.$crumb[0].'</a>' : $crumb[0] ?>
+            <?php endforeach; ?>
+        </nav>
+        <h1><?php echo $title ?></h1>
     </div>
 </header>
-<!-- Section-->
-<section class="py-5">
-    <div class="container-fluid row">
-        <?php if(isset($_GET['c'])): ?>
-        <div class="col-md-3 border-right mb-2 pb-3">
-            <h3><b>Sub Categories</b></h3>
-            <div class="list-group">
-                <a href="./?p=products&c=<?php echo $_GET['c'] ?>" class="list-group-item <?php echo !isset($_GET['s']) ? "active" : "" ?>">All</a>
-                <?php 
-                $sub_cat = $conn->query("SELECT * FROM `sub_categories` where md5(parent_id) =  '{$_GET['c']}' ");
-                while($row = $sub_cat->fetch_assoc()):
-                ?>
-                    <a href="./?p=products&c=<?php echo $_GET['c'] ?>&s=<?php echo md5($row['id']) ?>" class="list-group-item  <?php echo isset($_GET['s']) && $_GET['s'] == md5($row['id']) ? "active" : "" ?>"><?php echo $row['sub_category'] ?></a>
-                <?php endwhile; ?>
-            </div>
-            <hr>
-        </div>
-        <?php endif; ?>
-        <div class="<?php echo isset($_GET['c'])? 'col-md-9': 'col-md-10 offset-md-1' ?>">
-            <div class="container-fluid p-0">
-            <ul class="nav nav-tabs" id="myTab" role="tablist">
-                <li class="nav-item" role="presentation">
-                    <a class="nav-link active" id="book-tab" data-toggle="tab" href="#book" role="tab" aria-controls="book" aria-selected="true">Books</a>
-                </li>
-                <?php if(isset($_GET['c'])): ?>
-                <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="details-tab" data-toggle="tab" href="#details" role="tab" aria-controls="details" aria-selected="false">Details</a>
-                </li>
-                <?php endif; ?>
-            </ul>
-            <div class="tab-content pt-2">
-                <div class="tab-pane fade show active" id="book">
-                    <?php 
-                            if(isset($_GET['search'])){
-                                echo "<h4 class='text-center'><b>Search Result for '".htmlspecialchars(stripslashes($_GET['search']))."'</b></h4>";
-                            }
-                        ?>
-                    
-                    <div class="row gx-2 gx-lg-2 row-cols-1 row-cols-md-3 row-cols-xl-3">
-                    
-                        <?php 
-                            $whereData = "";
-                            if(isset($_GET['search']))
-                                $whereData = " and (title LIKE '%{$_GET['search']}%' or author LIKE '%{$_GET['search']}%' or description LIKE '%{$_GET['search']}%')";
-                            elseif(isset($_GET['c']) && isset($_GET['s']))
-                                $whereData = " and (md5(category_id) = '{$_GET['c']}' and md5(sub_category_id) = '{$_GET['s']}')";
-                            elseif(isset($_GET['c']) && !isset($_GET['s']))
-                                $whereData = " and md5(category_id) = '{$_GET['c']}' ";
-                            elseif(isset($_GET['s']) && !isset($_GET['c']))
-                                $whereData = " and md5(sub_category_id) = '{$_GET['s']}' ";
-                            $products = $conn->query("SELECT * FROM `products` where status = 1 {$whereData} order by rand() ");
-                            while($row = $products->fetch_assoc()):
-                                $upload_path = base_app.'/uploads/product_'.$row['id'];
-                                $img = "";
-                                if(is_dir($upload_path)){
-                                    $fileO = scandir($upload_path);
-                                    if(isset($fileO[2]))
-                                        $img = "uploads/product_".$row['id']."/".$fileO[2];
-                                    // var_dump($fileO);
-                                }
-                                foreach($row as $k=> $v){
-                                    $row[$k] = trim(stripslashes($v));
-                                }
-                                $inventory = $conn->query("SELECT * FROM inventory where product_id = ".$row['id']);
-                                $inv = array();
-                                while($ir = $inventory->fetch_assoc()){
-                                    $inv[] = number_format($ir['price']);
-                                }
-                        ?>
-                        <div class="col-md-12 mb-5">
-                            <div class="card product-item">
-                                <!-- Product image-->
-                                <img class="card-img-top w-100" src="<?php echo validate_image($img) ?>" loading="lazy" alt="..." />
-                                <!-- Product details-->
-                                <div class="card-body p-4">
-                                    <div class="">
-                                        <!-- Product name-->
-                                        <h5 class="fw-bolder"><?php echo $row['title'] ?></h5>
-                                        <!-- Product price-->
-                                        <?php foreach($inv as $k=> $v): ?>
-                                            <span><b>Price: </b><?php echo $v ?></span>
-                                        <?php endforeach; ?>
-                                    </div>
-                                    <p class="m-0"><small>By: <?php echo $row['author'] ?></small></p>
-                                </div>
-                                <!-- Product actions-->
-                                <div class="card-footer p-4 pt-0 border-top-0 bg-transparent">
-                                    <div class="text-center">
-                                        <a class="btn btn-flat btn-primary "   href=".?p=view_product&id=<?php echo md5($row['id']) ?>">View</a>
-                                    </div>
-                                    
-                                </div>
-                            </div>
-                        </div>
-                        <?php endwhile; ?>
-                        <?php 
-                            if($products->num_rows <= 0){
-                                echo "<h4 class='text-center'><b>No Product Listed.</b></h4>";
-                            }
-                        ?>
-                    </div>
-                </div>
-                <div class="tab-pane fade" id="details">
-                    <h3 class="text-center"><?php echo $title. " Category" ?></h3>
-                    <hr>
-                    <div>
-                        <?php echo isset($cat_description) ? stripslashes(html_entity_decode($cat_description)) : '' ?>
-                    </div>
-                    <h3 class="text-center"><?php echo $sub_title?></h3>
-                    <hr>
-                    <div>
-                        <?php echo isset($sub_cat_description) ? stripslashes(html_entity_decode($sub_cat_description)) : '' ?>
-                    </div>
-                </div>
-            </div>
-                
-            
 
+<section class="bt-section pt-4">
+    <div class="container">
+        <!-- category chips (phones and tablets) -->
+        <div class="bt-chips d-lg-none">
+            <a href="./?p=products" class="<?php echo $current_c == '' ? 'active' : '' ?>">All</a>
+            <?php foreach($menu as $c): ?>
+                <a href="./?p=products&c=<?php echo md5($c['id']) ?>" class="<?php echo $current_c == md5($c['id']) ? 'active' : '' ?>"><?php echo $c['category'] ?></a>
+            <?php endforeach; ?>
         </div>
-    </div></div>
+
+        <div class="row g-4">
+            <!-- side menu (laptops) -->
+            <aside class="col-lg-3 d-none d-lg-block">
+                <div class="bt-side">
+                    <h2>Categories</h2>
+                    <a href="./?p=products" class="bt-side-cat <?php echo $current_c == '' ? 'active' : '' ?>">All books</a>
+                    <?php foreach($menu as $c): $c_md5 = md5($c['id']); ?>
+                        <a href="./?p=products&c=<?php echo $c_md5 ?>" class="bt-side-cat <?php echo ($current_c == $c_md5 && $current_s == '') ? 'active' : '' ?>"><?php echo $c['category'] ?></a>
+                        <?php foreach($c['subs'] as $s): ?>
+                            <a href="./?p=products&c=<?php echo $c_md5 ?>&s=<?php echo md5($s['id']) ?>" class="bt-side-sub <?php echo $current_s == md5($s['id']) ? 'active' : '' ?>"><?php echo $s['sub_category'] ?></a>
+                        <?php endforeach; ?>
+                    <?php endforeach; ?>
+                </div>
+            </aside>
+
+            <div class="col-lg-9">
+                <div class="bt-toolbar">
+                    <span><?php echo $books->num_rows ?> book<?php echo $books->num_rows == 1 ? '' : 's' ?></span>
+                    <label>Sort by
+                        <select id="sort-select">
+                            <?php foreach($sorts as $key => $s): ?>
+                                <option value="<?php echo $key ?>" <?php echo $key == $sort ? 'selected' : '' ?>><?php echo $s[0] ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </label>
+                </div>
+
+                <?php if($books->num_rows > 0): ?>
+                    <div class="row g-4">
+                        <?php while($book = $books->fetch_assoc()) include 'inc/book_card.php'; ?>
+                    </div>
+                <?php else: ?>
+                    <div class="bt-empty">
+                        <i class="fa fa-book-open"></i>
+                        <p>No books found. Try another search or category.</p>
+                        <a href="./?p=products" class="btn bt-btn">See all books</a>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
 </section>
+<script>
+    // change the sort and reload the page with ?sort=
+    $('#sort-select').change(function(){
+        var url = new URL(location.href);
+        url.searchParams.set('p', 'products');
+        url.searchParams.set('sort', $(this).val());
+        location.href = url.toString();
+    })
+</script>
