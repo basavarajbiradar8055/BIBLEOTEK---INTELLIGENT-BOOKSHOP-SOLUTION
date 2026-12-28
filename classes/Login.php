@@ -46,9 +46,12 @@ class Login extends DBConnection {
 		$qry = $stmt->get_result();
 		if($qry->num_rows > 0){
 			foreach($qry->fetch_array() as $k => $v){
-				$this->settings->set_userdata($k,$v);
+				if(!is_numeric($k) && $k != 'password'){
+					$this->settings->set_userdata($k,$v);
+				}
 			}
-			$this->settings->set_userdata('login_type',1);
+			// login_type 1 = admin, 2 = customer (customers must not open the admin panel)
+			$this->settings->set_userdata('login_type',2);
 		$resp['status'] = 'success';
 		}else{
 		$resp['status'] = 'incorrect';

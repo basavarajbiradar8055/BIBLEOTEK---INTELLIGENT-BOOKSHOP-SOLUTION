@@ -100,6 +100,7 @@ After the internship I cleaned up the code and fixed common security problems fr
 - Only known pages can be opened through `?p=` / `?page=` (no access to other files)
 - Search text is escaped before it is shown on the page (prevents script injection)
 - Customers can only view their own orders and update their own account
+- Customers get their own login type (2), so a customer account can no longer open the admin panel
 - Removed unused files left over from the template
 
 ## Updates After the Internship (2026)
@@ -108,6 +109,7 @@ After the internship I cleaned up the code and fixed common security problems fr
 - Fixed the layout on phones (an old template style turned off the grid on small screens)
 - 31 real books with covers, prices in rupees (₹) instead of pesos, and sample orders
 - Shared helpers in `config.php`: `book_cover()` finds a book's cover and `rupees()` formats a price
+- Fixed the admin dashboard: Pending Orders now counts orders (it added up order ids), Total Sales adds up all orders that are not cancelled, and Books in Stock subtracts copies sold
 
 ## Future Enhancements
 - Mobile app support
