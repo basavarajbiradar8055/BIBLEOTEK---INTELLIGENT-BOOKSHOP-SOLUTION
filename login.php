@@ -1,75 +1,45 @@
-<style>
-    #uni_modal .modal-content>.modal-footer,#uni_modal .modal-content>.modal-header{
-        display:none;
+<?php
+// Customer login
+require 'config.php';
+
+if (customer_id()) {
+    redirect('index.php');   // already logged in
+}
+
+$error = '';
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $email    = trim($_POST['email'] ?? '');
+    $password = $_POST['password'] ?? '';
+
+    $customer = query("SELECT * FROM customers WHERE email = ?", [$email])->fetch();
+
+    // password_verify compares the typed password with the hash saved by password_hash
+    if ($customer && password_verify($password, $customer['password'])) {
+        session_regenerate_id(true);   // new session id after login (stops session fixation)
+        $_SESSION['customer_id']   = $customer['id'];
+        $_SESSION['customer_name'] = $customer['name'];
+        flash('Welcome back, ' . $customer['name'] . '!');
+        redirect('index.php');
     }
-</style>
-<div class="container-fluid">
-    
-    <div class="row">
-    <h3 class="float-right">
-        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-          <span aria-hidden="true">&times;</span>
-        </button>
-    </h3>
-        <div class="col-lg-12">
-            <h3 class="text-center">Login</h3>
-            <hr>
-            <form action="" id="login-form">
-                <div class="form-group">
-                    <label for="" class="control-label">Email</label>
-                    <input type="email" class="form-control form" name="email" required>
-                </div>
-                <div class="form-group">
-                    <label for="" class="control-label">Password</label>
-                    <input type="password" class="form-control form" name="password" required>
-                </div>
-                <div class="form-group d-flex justify-content-between">
-                    <a href="javascript:void()" id="create_account">Create Account</a>
-                    <button class="btn btn-primary btn-flat">Login</button>
-                </div>
-            </form>
-        </div>
+    $error = 'Wrong email or password.';
+}
+
+$page_title = 'Login';
+include 'includes/header.php';
+?>
+
+<section class="section">
+    <div class="container">
+        <form class="panel auth-box" method="post">
+            <h1>Log in</h1>
+            <p class="muted">Log in to buy books and see your orders.</p>
+            <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
+            <label class="field">Email <input type="email" name="email" value="<?= e($_POST['email'] ?? '') ?>" required></label>
+            <label class="field">Password <input type="password" name="password" required></label>
+            <button class="btn btn-block" type="submit">Log in</button>
+            <p class="auth-switch">New here? <a href="register.php">Create an account</a></p>
+        </form>
     </div>
-</div>
-<script>
-    $(function(){
-        $('#create_account').click(function(){
-            uni_modal("","registration.php","mid-large")
-        })
-        $('#login-form').submit(function(e){
-            e.preventDefault();
-            start_loader()
-            if($('.err-msg').length > 0)
-                $('.err-msg').remove();
-            $.ajax({
-                url:_base_url_+"classes/Login.php?f=login_user",
-                method:"POST",
-                data:$(this).serialize(),
-                dataType:"json",
-                error:err=>{
-                    console.log(err)
-                    alert_toast("an error occured",'error')
-                    end_loader()
-                },
-                success:function(resp){
-                    if(typeof resp == 'object' && resp.status == 'success'){
-                        alert_toast("Login Successfully",'success')
-                        setTimeout(function(){
-                            location.reload()
-                        },2000)
-                    }else if(resp.status == 'incorrect'){
-                        var _err_el = $('<div>')
-                            _err_el.addClass("alert alert-danger err-msg").text("Incorrect Credentials.")
-                        $('#login-form').prepend(_err_el)
-                        end_loader()
-                        
-                    }else{
-                        console.log(resp)
-                        alert_toast("an error occured",'error')
-                        end_loader()
-                    }
-                }
-            })
-        })
-    })
-</script>
+</section>
+
+<?php include 'includes/footer.php'; ?>

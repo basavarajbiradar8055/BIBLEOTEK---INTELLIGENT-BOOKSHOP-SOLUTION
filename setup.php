@@ -1,31 +1,45 @@
 <?php
-// One-time setup: creates the database and loads database/bibliotek.sql into it.
-// Start Apache and MySQL in XAMPP, then open http://localhost/bibliotek/setup.php once.
-require_once('initialize.php');
-mysqli_report(MYSQLI_REPORT_OFF);  // errors are checked with the if-statements below
+// setup.php - open this page ONCE: http://localhost/bibliotek/setup.php
+// It creates the database "bibliotek_shop" and loads database/bibliotek.sql (tables + sample books).
 
-$conn = @new mysqli(DB_SERVER, DB_USERNAME, DB_PASSWORD);
-if($conn->connect_error){
-    die("Cannot connect to MySQL. Start MySQL in the XAMPP Control Panel, then reload this page.");
-}
+// same settings as config.php
+$DB_HOST = 'localhost';
+$DB_NAME = 'bibliotek_shop';
+$DB_USER = 'root';
+$DB_PASS = '';
 
-// create the database, but never overwrite one that already has tables
-$conn->query("CREATE DATABASE IF NOT EXISTS `".DB_NAME."`");
-$conn->select_db(DB_NAME);
-if($conn->query("SHOW TABLES")->num_rows > 0){
-    die("The database '".DB_NAME."' is already set up. <a href='./'>Open the shop</a>");
-}
+try {
+    $db = new PDO("mysql:host=$DB_HOST;charset=utf8mb4", $DB_USER, $DB_PASS);
+    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-// load the tables and sample data from the SQL file
-$sql = file_get_contents(__DIR__.'/database/bibliotek.sql');
-if($conn->multi_query($sql)){
-    do {
-        if($result = $conn->store_result()) $result->free();
-    } while($conn->more_results() && $conn->next_result());
-}
-if($conn->error){
-    die("Error while loading the database: ".$conn->error);
-}
+    $db->exec("CREATE DATABASE IF NOT EXISTS $DB_NAME CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci");
+    $db->exec("USE $DB_NAME");
 
-echo "Database '".DB_NAME."' is ready.<br><br>";
-echo "<a href='./'>Open the shop</a> | <a href='./admin/'>Open the admin panel</a> (username: admin, password: admin123)";
+    // if the books table is already there, the shop is set up
+    $done = $db->query("SHOW TABLES LIKE 'books'")->fetch();
+    if ($done) {
+        $message = "The database '$DB_NAME' is already set up. Nothing was changed.";
+    } else {
+        $db->exec(file_get_contents(__DIR__ . '/database/bibliotek.sql'));
+        $message = "Done! The database '$DB_NAME' was created with 8 tables and the sample books.";
+    }
+} catch (PDOException $e) {
+    $message = "Error: " . $e->getMessage() . " (Is MySQL running in XAMPP?)";
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Bibliotek setup</title><link rel="stylesheet" href="assets/css/style.css"></head>
+<body>
+<section class="section">
+    <div class="container">
+        <div class="panel auth-box">
+            <h1>Bibliotek setup</h1>
+            <p><?= htmlspecialchars($message) ?></p>
+            <p><a class="btn" href="index.php">Open the shop</a> <a class="btn btn-outline" href="admin/">Open the admin panel</a></p>
+            <p class="muted">Demo logins: customer <b>rahul@example.com</b> / <b>rahul123</b>, admin <b>admin</b> / <b>admin123</b></p>
+        </div>
+    </div>
+</section>
+</body>
+</html>

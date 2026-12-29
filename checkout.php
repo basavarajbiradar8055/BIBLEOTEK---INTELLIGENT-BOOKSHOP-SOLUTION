@@ -1,139 +1,88 @@
-<script src="https://www.paypalobjects.com/api/checkout.js"></script>
-<?php 
+<?php
+// Checkout: confirm the address and place the order (Cash on Delivery)
+require 'config.php';
+require_customer();
+$me = customer_id();
+
+$customer = query("SELECT * FROM customers WHERE id = ?", [$me])->fetch();
+$items = query("SELECT cart.quantity, b.id, b.title, b.price, b.stock
+                FROM cart JOIN books b ON b.id = cart.book_id
+                WHERE cart.customer_id = ? AND b.active = 1", [$me])->fetchAll();
+
+if (!$items) {
+    redirect('cart.php');
+}
+
 $total = 0;
-    $qry = $conn->query("SELECT c.*,p.title,i.price,p.id as pid from `cart` c inner join `inventory` i on i.id=c.inventory_id inner join products p on p.id = i.product_id where c.client_id = ".$_settings->userdata('id'));
-    while($row= $qry->fetch_assoc()):
-        $total += $row['price'] * $row['quantity'];
-    endwhile;
+foreach ($items as $item) {
+    $total += $item['price'] * $item['quantity'];
+}
+
+$error = '';
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $address = trim($_POST['address'] ?? '');
+
+    if ($address == '') {
+        $error = 'Please enter your delivery address.';
+    } else {
+        // Place the order inside a transaction: if one book is out of stock, nothing is saved.
+        $db->beginTransaction();
+
+        query("INSERT INTO orders (customer_id, address, total, status, paid, created_at) VALUES (?, ?, ?, 'Pending', 0, ?)",
+              [$me, $address, $total, date('Y-m-d H:i:s')]);
+        $order_id = $db->lastInsertId();
+
+        foreach ($items as $item) {
+            // reduce the stock, but only if enough copies are left
+            $done = query("UPDATE books SET stock = stock - ? WHERE id = ? AND stock >= ?",
+                          [$item['quantity'], $item['id'], $item['quantity']])->rowCount();
+            if ($done == 0) {
+                $db->rollBack();   // undo everything done above
+                flash('Sorry, "' . $item['title'] . '" just went out of stock. Please check your cart.', 'error');
+                redirect('cart.php');
+            }
+            // save the price too, so old orders keep the price that was paid
+            query("INSERT INTO order_items (order_id, book_id, quantity, price) VALUES (?, ?, ?, ?)",
+                  [$order_id, $item['id'], $item['quantity'], $item['price']]);
+        }
+
+        query("DELETE FROM cart WHERE customer_id = ?", [$me]);
+        query("UPDATE customers SET address = ? WHERE id = ?", [$address, $me]);   // remember it for next time
+        $db->commit();
+
+        flash("Thank you! Your order #$order_id has been placed.");
+        redirect('orders.php');
+    }
+}
+
+$page_title = 'Checkout';
+include 'includes/header.php';
 ?>
-<section class="py-5">
-    <div class="container">
-        <div class="card rounded-0">
-            <div class="card-body"></div>
-            <h3 class="text-center"><b>Checkout</b></h3>
-            <hr class="border-dark">
-            <form action="" id="place_order">
-                <input type="hidden" name="amount" value="<?php echo $total ?>">
-                <input type="hidden" name="payment_method" value="cod">
-                <input type="hidden" name="paid" value="0">
-                <div class="row row-col-1 justify-content-center">
-                    <div class="col-6">
-                    <div class="form-group col mb-0">
-                    <label for="" class="control-label">Order Type</label>
-                    </div>
-                    <div class="form-group d-flex pl-2">
-                        <div class="custom-control custom-radio">
-                          <input class="custom-control-input custom-control-input-primary" type="radio" id="customRadio4" name="order_type" value="2" checked="">
-                          <label for="customRadio4" class="custom-control-label">For Delivery</label>
-                        </div>
-                        <div class="custom-control custom-radio ml-3">
-                          <input class="custom-control-input custom-control-input-primary custom-control-input-outline" type="radio" id="customRadio5" name="order_type" value="1">
-                          <label for="customRadio5" class="custom-control-label">For Pick up</label>
-                        </div>
-                      </div>
-                        <div class="form-group col address-holder">
-                            <label for="" class="control-label">Delivery Address</label>
-                            <textarea id="" cols="30" rows="3" name="delivery_address" class="form-control" style="resize:none"><?php echo $_settings->userdata('default_delivery_address') ?></textarea>
-                        </div>
-                        <div class="col">
-                            <span><h4><b>Total:</b> <?php echo rupees($total) ?></h4></span>
-                        </div>
-                        <hr>
-                        <div class="col my-3">
-                        <h4 class="text-muted">Payment Method</h4>
-                            <div class="d-flex w-100 justify-content-between">
-                                <button class="btn btn-flat btn-dark">Cash on Delivery</button>
-                                <span id="paypal-button"></span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </form>
+
+<div class="page-head"><div class="container"><h1>Checkout</h1></div></div>
+
+<section class="section">
+    <div class="container cart-layout">
+        <form class="panel" method="post">
+            <h2>Delivery details</h2>
+            <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
+            <p><strong><?= e($customer['name']) ?></strong><br><span class="muted"><?= e($customer['phone']) ?> &middot; <?= e($customer['email']) ?></span></p>
+            <label class="field">Delivery address
+                <textarea name="address" rows="3" required><?= e($_POST['address'] ?? $customer['address']) ?></textarea>
+            </label>
+            <div class="pay-box"><i class="fa fa-money-bill-wave"></i> <div><strong>Cash on Delivery</strong><br><span class="muted">Pay when the books reach you.</span></div></div>
+            <button class="btn btn-block" type="submit">Place order &middot; <?= rupees($total) ?></button>
+        </form>
+
+        <div class="panel summary">
+            <h2>Your books</h2>
+            <?php foreach ($items as $item): ?>
+                <p class="summary-line"><span><?= e($item['title']) ?> &times; <?= $item['quantity'] ?></span><span><?= rupees($item['price'] * $item['quantity']) ?></span></p>
+            <?php endforeach; ?>
+            <p class="summary-line"><span>Delivery</span><span>Free</span></p>
+            <p class="summary-line summary-total"><span>Total</span><span><?= rupees($total) ?></span></p>
         </div>
     </div>
 </section>
-<script>
-paypal.Button.render({
-    env: 'sandbox', // change for production if app is live,
- 
-        //app's client id's
-	client: {
-        sandbox:    'AdDNu0ZwC3bqzdjiiQlmQ4BRJsOarwyMVD_L4YQPrQm4ASuBg4bV5ZoH-uveg8K_l9JLCmipuiKt4fxn',
-        //production: 'AaBHKJFEej4V6yaArjzSx9cuf-UYesQYKqynQVCdBlKuZKawDDzFyuQdidPOBSGEhWaNQnnvfzuFB9SM'
-    },
- 
-    commit: true, // Show a 'Pay Now' button
- 
-    style: {
-    	color: 'blue',
-    	size: 'small'
-    },
- 
-    payment: function(data, actions) {
-        return actions.payment.create({
-            payment: {
-                transactions: [
-                    {
-                    	//total purchase
-                        amount: { 
-                        	total: '<?php echo $total; ?>', 
-                        	currency: 'PHP' 
-                        }
-                    }
-                ]
-            }
-        });
-    },
- 
-    onAuthorize: function(data, actions) {
-        return actions.payment.execute().then(function(payment) {
-    		// //sweetalert for successful transaction
-    		// swal('Thank you!', 'Paypal purchase successful.', 'success');
-            payment_online()
-        });
-    },
- 
-}, '#paypal-button');
 
-function payment_online(){
-    $('[name="payment_method"]').val("Online Payment")
-    $('[name="paid"]').val(1)
-    $('#place_order').submit()
-}
-$(function(){
-    $('[name="order_type"]').change(function(){
-        if($(this).val() ==2){
-            $('.address-holder').hide('slow')
-        }else{
-            $('.address-holder').show('slow')
-        }
-    })
-    $('#place_order').submit(function(e){
-        e.preventDefault()
-        start_loader();
-        $.ajax({
-            url:'classes/Master.php?f=place_order',
-            method:'POST',
-            data:$(this).serialize(),
-            dataType:"json",
-            error:err=>{
-                console.log(err)
-                alert_toast("an error occured","error")
-                end_loader();
-            },
-            success:function(resp){
-                if(!!resp.status && resp.status == 'success'){
-                    alert_toast("Order Successfully placed.","success")
-                    setTimeout(function(){
-                        location.replace('./')
-                    },2000)
-                }else{
-                    console.log(resp)
-                    alert_toast("an error occured","error")
-                    end_loader();
-                }
-            }
-        })
-    })
-})
-</script>
+<?php include 'includes/footer.php'; ?>

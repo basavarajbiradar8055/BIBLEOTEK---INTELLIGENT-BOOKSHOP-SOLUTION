@@ -1,178 +1,124 @@
+<?php
+// Shopping cart: add a book, change the quantity, remove a book, and show the cart
+require 'config.php';
+require_customer();
+$me = customer_id();
 
-<section class="py-5">
+// ---------- actions (the forms send POST requests) ----------
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $action = $_POST['action'] ?? '';
+
+    if ($action == 'add') {
+        $book_id  = (int) $_POST['book_id'];
+        $quantity = max(1, (int) $_POST['quantity']);
+        $book = query("SELECT * FROM books WHERE id = ? AND active = 1", [$book_id])->fetch();
+        $in_cart = query("SELECT * FROM cart WHERE customer_id = ? AND book_id = ?", [$me, $book_id])->fetch();
+        $already = $in_cart ? $in_cart['quantity'] : 0;
+
+        if (!$book) {
+            flash('That book is not available.', 'error');
+        } elseif ($already + $quantity > $book['stock']) {
+            flash('Sorry, only ' . $book['stock'] . ' copies of "' . $book['title'] . '" are in stock.', 'error');
+        } elseif ($in_cart) {
+            // the book is already in the cart: just increase the quantity
+            query("UPDATE cart SET quantity = quantity + ? WHERE id = ?", [$quantity, $in_cart['id']]);
+            flash('"' . $book['title'] . '" added to your cart.');
+        } else {
+            query("INSERT INTO cart (customer_id, book_id, quantity) VALUES (?, ?, ?)", [$me, $book_id, $quantity]);
+            flash('"' . $book['title'] . '" added to your cart.');
+        }
+    }
+
+    if ($action == 'update') {
+        $quantity = (int) $_POST['quantity'];
+        if ($quantity < 1) {
+            query("DELETE FROM cart WHERE id = ? AND customer_id = ?", [$_POST['cart_id'], $me]);
+        } else {
+            query("UPDATE cart SET quantity = ? WHERE id = ? AND customer_id = ?", [$quantity, $_POST['cart_id'], $me]);
+        }
+    }
+
+    if ($action == 'remove') {
+        // "AND customer_id = ?" makes sure a customer can only change their own cart
+        query("DELETE FROM cart WHERE id = ? AND customer_id = ?", [$_POST['cart_id'], $me]);
+        flash('Book removed from your cart.');
+    }
+
+    redirect('cart.php');   // reload the page so the form is not sent twice
+}
+
+// ---------- show the cart ----------
+$items = query("SELECT cart.id AS cart_id, cart.quantity, b.id, b.title, b.author, b.price, b.stock, b.cover, b.active
+                FROM cart
+                JOIN books b ON b.id = cart.book_id
+                WHERE cart.customer_id = ?
+                ORDER BY cart.id", [$me])->fetchAll();
+
+$total = 0;
+$can_checkout = count($items) > 0;
+foreach ($items as $item) {
+    $total += $item['price'] * $item['quantity'];
+    if (!$item['active'] || $item['quantity'] > $item['stock']) {
+        $can_checkout = false;   // a book in the cart is no longer available in that number
+    }
+}
+
+$page_title = 'My cart';
+include 'includes/header.php';
+?>
+
+<div class="page-head"><div class="container"><h1>My cart</h1></div></div>
+
+<section class="section">
     <div class="container">
-        <div class="row">
-            <div class="col d-flex justify-content-end mb-2">
-                <button class="btn btn-outline-dark btn-flat btn-sm" type="button" id="empty_cart">Empty Cart</button>
-            </div>
-        </div>
-        <div class="card rounded-0">
-            <div class="card-body">
-                <h3><b>Cart List</b></h3>
-                <hr class="border-dark">
-                <?php 
-                    $qry = $conn->query("SELECT c.*,p.title,i.price,p.id as pid from `cart` c inner join `inventory` i on i.id=c.inventory_id inner join products p on p.id = i.product_id where c.client_id = ".$_settings->userdata('id'));
-                    while($row= $qry->fetch_assoc()):
-                        foreach($row as $k=> $v){
-                            $row[$k] = trim(stripslashes($v));
-                        }
-                ?>
-                    <div class="d-flex w-100 justify-content-between  mb-2 py-2 border-bottom cart-item">
-                        <div class="d-flex align-items-center col-8">
-                            <span class="mr-2"><a href="javascript:void(0)" class="btn btn-sm btn-outline-danger rem_item" data-id="<?php echo $row['id'] ?>"><i class="fa fa-trash"></i></a></span>
-                            <img src="<?php echo book_cover($row['pid']) ?>" loading="lazy" class="cart-prod-img mr-2 mr-sm-2" alt="">
-                            <div>
-                                <p class="mb-1 mb-sm-1"><?php echo $row['title'] ?></p>
-                                
-                                <p class="mb-1 mb-sm-1"><small><b>Price:</b> &#8377;<span class="price"><?php echo number_format($row['price']) ?></span></small></p>
-                                <div>
-                                <div class="input-group" style="width:130px !important">
-                                    <div class="input-group-prepend">
-                                        <button class="btn btn-sm btn-outline-secondary min-qty" type="button" id="button-addon1"><i class="fa fa-minus"></i></button>
-                                    </div>
-                                    <input type="number" class="form-control form-control-sm qty text-center cart-qty" placeholder="" aria-label="Example text with button addon" value="<?php echo $row['quantity'] ?>" aria-describedby="button-addon1" data-id="<?php echo $row['id'] ?>" readonly>
-                                    <div class="input-group-append">
-                                        <button class="btn btn-sm btn-outline-secondary plus-qty" type="button" id="button-addon1"><i class="fa fa-plus"></i></button>
-                                    </div>
-                                    </div>
+        <?php if (!$items): ?>
+            <div class="empty"><i class="fa fa-shopping-cart"></i><p>Your cart is empty.</p><a class="btn" href="books.php">Browse books</a></div>
+        <?php else: ?>
+            <div class="cart-layout">
+                <div class="panel">
+                    <?php foreach ($items as $item): ?>
+                        <div class="cart-row">
+                            <a href="book.php?id=<?= $item['id'] ?>"><img src="<?= cover_url($item['cover']) ?>" alt=""></a>
+                            <div class="cart-info">
+                                <a class="cart-title" href="book.php?id=<?= $item['id'] ?>"><?= e($item['title']) ?></a>
+                                <p class="muted"><?= e($item['author']) ?> &middot; <?= rupees($item['price']) ?> each</p>
+                                <?php if (!$item['active'] || $item['stock'] == 0): ?>
+                                    <p class="text-error">No longer available. Please remove it.</p>
+                                <?php elseif ($item['quantity'] > $item['stock']): ?>
+                                    <p class="text-error">Only <?= $item['stock'] ?> left. Please lower the quantity.</p>
+                                <?php endif; ?>
+                                <div class="cart-actions">
+                                    <form method="post">
+                                        <input type="hidden" name="action" value="update">
+                                        <input type="hidden" name="cart_id" value="<?= $item['cart_id'] ?>">
+                                        <input type="number" name="quantity" value="<?= $item['quantity'] ?>" min="0" max="<?= max($item['stock'], 1) ?>" onchange="this.form.submit()">
+                                    </form>
+                                    <form method="post">
+                                        <input type="hidden" name="action" value="remove">
+                                        <input type="hidden" name="cart_id" value="<?= $item['cart_id'] ?>">
+                                        <button class="link-button" type="submit"><i class="fa fa-trash"></i> Remove</button>
+                                    </form>
                                 </div>
                             </div>
+                            <p class="cart-amount"><?= rupees($item['price'] * $item['quantity']) ?></p>
                         </div>
-                        <div class="col text-right align-items-center d-flex justify-content-end">
-                            <h4>&#8377;<b class="total-amount"><?php echo number_format($row['price'] * $row['quantity']) ?></b></h4>
-                        </div>
-                    </div>
-                <?php endwhile; ?>
-                <div class="d-flex w-100 justify-content-between mb-2 py-2 border-bottom">
-                    <div class="col-8 d-flex justify-content-end"><h4>Grand Total:</h4></div>
-                    <div class="col d-flex justify-content-end"><h4>&#8377;<span id="grand-total">-</span></h4></div>
+                    <?php endforeach; ?>
+                </div>
+
+                <div class="panel summary">
+                    <h2>Order summary</h2>
+                    <p class="summary-line"><span>Books</span><span><?= array_sum(array_column($items, 'quantity')) ?></span></p>
+                    <p class="summary-line"><span>Delivery</span><span>Free</span></p>
+                    <p class="summary-line summary-total"><span>Total</span><span><?= rupees($total) ?></span></p>
+                    <?php if ($can_checkout): ?>
+                        <a class="btn btn-block" href="checkout.php">Checkout <i class="fa fa-arrow-right"></i></a>
+                    <?php else: ?>
+                        <p class="text-error">Fix the books marked in red to continue.</p>
+                    <?php endif; ?>
                 </div>
             </div>
-        </div>
-        <div class="d-flex w-100 justify-content-end">
-            <a href="./?p=checkout" class="btn btn-sm btn-flat btn-dark">Checkout</a>
-        </div>
+        <?php endif; ?>
     </div>
 </section>
-<script>
-    function calc_total(){
-        var total  = 0
 
-        $('.total-amount').each(function(){
-            amount = $(this).text()
-            amount = amount.replace(/\,/g,'')
-            amount = parseFloat(amount)
-            total += amount
-        })
-        $('#grand-total').text(parseFloat(total).toLocaleString('en-IN'))
-    }
-    function qty_change($type,_this){
-        var qty = _this.closest('.cart-item').find('.cart-qty').val()
-        var price = _this.closest('.cart-item').find('.price').text()
-            price = price.replace(/,/g,'')
-            console.log(price)
-        var cart_id = _this.closest('.cart-item').find('.cart-qty').attr('data-id')
-        var new_total = 0
-        start_loader();
-        if($type == 'minus'){
-            qty = parseInt(qty) - 1
-        }else{
-            qty = parseInt(qty) + 1
-        }
-        price = parseFloat(price)
-        // console.log(qty,price)
-        new_total = parseFloat(qty * price).toLocaleString('en-IN')
-        _this.closest('.cart-item').find('.cart-qty').val(qty)
-        _this.closest('.cart-item').find('.total-amount').text(new_total)
-        calc_total()
-
-        $.ajax({
-            url:'classes/Master.php?f=update_cart_qty',
-            method:'POST',
-            data:{id:cart_id, quantity: qty},
-            dataType:'json',
-            error:err=>{
-                console.log(err)
-                alert_toast("an error occured", 'error');
-                end_loader()
-            },
-            success:function(resp){
-                if(!!resp.status && resp.status == 'success'){
-                    end_loader()
-                }else{
-                    alert_toast("an error occured", 'error');
-                    end_loader()
-                }
-            }
-
-        })
-    }
-    function rem_item(id){
-        $('.modal').modal('hide')
-        var _this = $('.rem_item[data-id="'+id+'"]')
-        var id = _this.attr('data-id')
-        var item = _this.closest('.cart-item')
-        start_loader();
-        $.ajax({
-            url:'classes/Master.php?f=delete_cart',
-            method:'POST',
-            data:{id:id},
-            dataType:'json',
-            error:err=>{
-                console.log(err)
-                alert_toast("an error occured", 'error');
-                end_loader()
-            },
-            success:function(resp){
-                if(!!resp.status && resp.status == 'success'){
-                    item.hide('slow',function(){ item.remove() })
-                    calc_total()
-                    end_loader()
-                }else{
-                    alert_toast("an error occured", 'error');
-                    end_loader()
-                }
-            }
-
-        })
-    }
-    function empty_cart(){
-        start_loader();
-        $.ajax({
-            url:'classes/Master.php?f=empty_cart',
-            method:'POST',
-            data:{},
-            dataType:'json',
-            error:err=>{
-                console.log(err)
-                alert_toast("an error occured", 'error');
-                end_loader()
-            },
-            success:function(resp){
-                if(!!resp.status && resp.status == 'success'){
-                   location.reload()
-                }else{
-                    alert_toast("an error occured", 'error');
-                    end_loader()
-                }
-            }
-
-        })
-    }
-    $(function(){
-        calc_total()
-        $('.min-qty').click(function(){
-            qty_change('minus',$(this))
-        })
-        $('.plus-qty').click(function(){
-            qty_change('plus',$(this))
-        })
-        $('#empty_cart').click(function(){
-            // empty_cart()
-            _conf("Are you sure to empty your cart list?",'empty_cart',[])
-        })
-        $('.rem_item').click(function(){
-            _conf("Are you sure to remove the item in cart list?",'rem_item',[$(this).attr('data-id')])
-        })
-    })
-</script>
+<?php include 'includes/footer.php'; ?>
